@@ -17,7 +17,8 @@ def evaluar(y, p, umbral):
             "alertas": int(pred.sum())}
 
 def registrar(config, semilla, metricas, ruta="results/runs.csv"):
-    fila = {**config, "semilla": semilla, **metricas,
-            "fecha": datetime.now().isoformat(timespec="seconds")}
-    pd.DataFrame([fila]).to_csv(ruta, mode="a", index=False,
-                                header=not Path(ruta).exists())
+    fila = pd.DataFrame([{**config, "semilla": semilla, **metricas,
+                          "fecha": datetime.now().isoformat(timespec="seconds")}])
+    if Path(ruta).exists():
+        fila = pd.concat([pd.read_csv(ruta), fila], ignore_index=True)
+    fila.to_csv(ruta, index=False)

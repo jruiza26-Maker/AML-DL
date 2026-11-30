@@ -15,3 +15,9 @@ def particion(df):
     split[dia <= VAL_FIN] = "val"
     split[dia <= TRAIN_FIN] = "train"
     return split
+
+def particion_aleatoria(df, semilla=0):
+    """Mismos tamaños que la temporal, pero filas repartidas al azar."""
+    temporal = particion(df)
+    return pd.Series(temporal.sample(frac=1, random_state=semilla).to_numpy(),
+                     index=df.index)
