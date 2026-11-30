@@ -14,7 +14,7 @@ def construir_variables(df):
     # --- de la transacción ---
     X["log_amount"] = np.log1p(df["Amount"])                         # SUPUESTO: log1p
     X["hour"] = df["ts"].dt.hour
-    X["dow"] = df["ts"].dt.dayofweek
+    X["dow"] = df["ts"].dt.day_of_week
     X["cruza_moneda"] = (df["Payment_currency"] != df["Received_currency"]).astype(int)
     X["cruza_pais"] = (df["Sender_bank_location"] != df["Receiver_bank_location"]).astype(int)
     for c in CATEGORICAS:
