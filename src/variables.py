@@ -22,21 +22,22 @@ def construir_variables(df):
 
     # primera vez que aparece el par (emisor, receptor)
     par_nuevo = (~df.duplicated(["Sender_account", "Receiver_account"])).astype("int64")
-
+    dia = df["ts"].dt.normalize()
     # --- historial del emisor ---
     gs = df.groupby("Sender_account", sort=False)
     X["s_n_prev"] = gs.cumcount()
     suma_prev = gs["Amount"].cumsum() - df["Amount"]
     X["s_mean_prev"] = (suma_prev / X["s_n_prev"]).where(X["s_n_prev"] > 0)
     X["s_dest_prev"] = par_nuevo.groupby(df["Sender_account"]).cumsum() - par_nuevo
-    X["s_dias"] = (df["ts"] - gs["ts"].transform("first")).dt.total_seconds() / 86400
-    X["s_tasa"] = X["s_n_prev"] / (X["s_dias"] + 1)                  # SUPUESTO
+    X["s_dias"] = (dia - gs["ts"].transform("first").dt.normalize()).dt.days + 1
+    X["s_tasa"] = X["s_n_prev"] / X["s_dias"]
     X["ratio_monto"] = df["Amount"] / X["s_mean_prev"]               # SUPUESTO
 
     # --- historial del receptor ---
     gr = df.groupby("Receiver_account", sort=False)
     X["r_n_prev"] = gr.cumcount()
     X["r_orig_prev"] = par_nuevo.groupby(df["Receiver_account"]).cumsum() - par_nuevo
-    X["r_dias"] = (df["ts"] - gr["ts"].transform("first")).dt.total_seconds() / 86400
-    X["r_tasa"] = X["r_n_prev"] / (X["r_dias"] + 1)                  # SUPUESTO
+    # receptor
+    X["r_dias"] = (dia - gr["ts"].transform("first").dt.normalize()).dt.days + 1
+    X["r_tasa"] = X["r_n_prev"] / X["r_dias"]
     return X
