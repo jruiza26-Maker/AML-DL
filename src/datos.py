@@ -4,7 +4,7 @@ TRAIN_FIN = pd.Timestamp("2023-04-30")
 VAL_FIN   = pd.Timestamp("2023-06-30")
 PROHIBIDAS = ["Laundering_type", "Sender_account", "Receiver_account"]
 
-def cargar(ruta):
+def cargar(ruta="data/SAML-D.csv"):
     df = pd.read_csv(ruta)
     df["ts"] = pd.to_datetime(df["Date"] + " " + df["Time"])
     return df.sort_values("ts", kind="stable").reset_index(drop=True)
