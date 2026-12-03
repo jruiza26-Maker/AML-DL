@@ -26,13 +26,13 @@ def _lotes(y, tam, modo, gen, pos_por_lote):
 def entrenar_mlp(Z_tr, y_tr, Z_va, y_va, *, optimizador="adam", lr=1e-3, momento=0.9,
                  tam_lote=1024, modo="aleatorio", pos_por_lote=8, pos_weight=1.0,
                  ocultas=(64, 32), dropout=0.0, weight_decay=0.0,
-                 epocas=20, paciencia=3, semilla=0, disp="cuda"):
+                 epocas=20, paciencia=3, semilla=0, disp="cuda",modelo_fn=None):
     torch.manual_seed(semilla)
     gen = torch.Generator(device=disp).manual_seed(semilla)
     Xg = torch.from_numpy(Z_tr).to(disp)
     yg = torch.from_numpy(y_tr.astype("float32")).to(disp)
 
-    modelo = MLP(Z_tr.shape[1], ocultas, dropout).to(disp)
+    modelo = (modelo_fn(Z_tr.shape[1]) if modelo_fn else MLP(Z_tr.shape[1], ocultas, dropout)).to(disp)
     params = modelo.parameters()
     opt = {"sgd":      lambda: torch.optim.SGD(params, lr=lr, weight_decay=weight_decay),
            "momentum": lambda: torch.optim.SGD(params, lr=lr, momentum=momento, weight_decay=weight_decay),
