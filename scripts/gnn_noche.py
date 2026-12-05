@@ -108,12 +108,14 @@ def correr(ns, puntuar, c, guardar=True):
     import torch
     from sklearn.metrics import average_precision_score
     from src.evaluacion import umbral_f1, evaluar
-    clave = f"K{c['K']}_c{c['capas']}_ep{c['max_ep']}_lr{c['lr'] or 'def'}_s{c['semilla']}"
+    tipo = c.get("tipo", "sage")
+    clave = ("" if tipo == "sage" else f"{tipo}_") + \
+            f"K{c['K']}_c{c['capas']}_ep{c['max_ep']}_lr{c['lr'] or 'def'}_s{c['semilla']}"
     if guardar and RES.exists() and clave in set(pd.read_csv(RES)["clave"]):
         log("ya existe:", clave); return
     ACTUAL.update(corrida=clave, inicio=time.time(), val=0)
     log(f"=== {clave} ===")
-    kw = {"capas": c["capas"], "max_ep": c["max_ep"]}
+    kw = {"capas": c["capas"], "max_ep": c["max_ep"], "tipo": tipo}
     if c["lr"]:
         kw["lr"] = c["lr"]
     r, m = ns["entrenar"](c["K"], c["semilla"], **kw)
@@ -127,24 +129,29 @@ def correr(ns, puntuar, c, guardar=True):
             **{k: float(v) for k, v in res.items()}}
     log("listo:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in fila.items()})
     if guardar:
-        pd.DataFrame([fila]).to_csv(RES, mode="a", header=not RES.exists(), index=False)
+        nueva = pd.DataFrame([fila])
+        if RES.exists():
+            nueva = pd.concat([pd.read_csv(RES), nueva], ignore_index=True)
+        nueva.to_csv(RES, index=False)
         np.save(PRED / f"gnn_{clave}.npy", s_t)
     del m; gc.collect(); torch.cuda.empty_cache()
 
 
-def plan(lr0):
+def plan(nombre, lr0):
+    if nombre == "gat":
+        return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, tipo="gat")]
     p = [dict(K=60, capas=2, semilla=s, max_ep=60, lr=None) for s in (1, 2, 3, 4)]
     if lr0:
         p += [dict(K=60, capas=2, semilla=0, max_ep=60, lr=lr0 * f) for f in (1 / 3, 3)]
     p += [dict(K=30, capas=c, semilla=s, max_ep=60, lr=None) for c in (2, 1) for s in (0, 1, 2)]
     return p
 
-
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--listar", action="store_true")
     a.add_argument("--prueba", action="store_true")
     a.add_argument("--horas", type=float, default=5.0)
+    a.add_argument("--plan", default="noche", choices=["noche", "gat"])
     a = a.parse_args()
 
     if a.listar:
@@ -172,11 +179,11 @@ if __name__ == "__main__":
     puntuar = vigilar_validacion(ns)
 
     if a.prueba:
-        correr(ns, puntuar, dict(K=60, capas=2, semilla=0, max_ep=1, lr=None), guardar=False)
+        correr(ns, puntuar, dict(plan(a.plan, lr0)[0], max_ep=1), guardar=False)
         log("PRUEBA OK"); sys.exit()
 
     limite, ultima = time.time() + a.horas * 3600, 25 * 60
-    for c in plan(lr0):
+    for c in plan(a.plan, lr0):
         if time.time() + ultima > limite:
             log("no alcanza el tiempo para otra corrida"); break
         t0 = time.time()
