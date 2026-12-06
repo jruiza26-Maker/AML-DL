@@ -103,6 +103,20 @@ def vigilar_validacion(ns):
     ns["puntuar_dias"] = puntuar_dias          # entrenar() la llama en cada época
     return original
 
+def metricas_periodo(ns, puntuar, m, K, excluir):
+    """PR-AUC en los días de entrenamiento usados y en los apartados (mismo periodo)."""
+    from sklearn.metrics import average_precision_score as ap
+    ds = ns["day_start"]
+    ds = np.asarray(ds.cpu() if hasattr(ds, "cpu") else ds).astype(np.int64)
+    d0, d1 = K, ns["d_val0"]
+    s = puntuar(m, d0, d1, K)
+    y = ns["G"]["y"][ds[d0]:ds[d1]].cpu().numpy()
+    dia = np.repeat(np.arange(d0, d1), np.diff(ds[d0:d1 + 1]))
+    fuera = np.isin(dia, list(excluir))
+    out = {"pr_auc_train": ap(y[~fuera], s[~fuera])}
+    if fuera.any():
+        out["pr_auc_apartados"] = ap(y[fuera], s[fuera])
+    return out
 
 def correr(ns, puntuar, c, guardar=True):
     import torch
@@ -111,11 +125,16 @@ def correr(ns, puntuar, c, guardar=True):
     tipo = c.get("tipo", "sage")
     clave = ("" if tipo == "sage" else f"{tipo}_") + \
             f"K{c['K']}_c{c['capas']}_ep{c['max_ep']}_lr{c['lr'] or 'def'}_s{c['semilla']}"
+    if c.get("apartar"):
+        clave += "_apart7"
     if guardar and RES.exists() and clave in set(pd.read_csv(RES)["clave"]):
         log("ya existe:", clave); return
     ACTUAL.update(corrida=clave, inicio=time.time(), val=0)
     log(f"=== {clave} ===")
     kw = {"capas": c["capas"], "max_ep": c["max_ep"], "tipo": tipo}
+    excl = [d for d in range(c["K"], ns["d_val0"]) if d % 7 == 3] if c.get("apartar") else []
+    if excl:
+        kw["excluir"] = excl
     if c["lr"]:
         kw["lr"] = c["lr"]
     r, m = ns["entrenar"](c["K"], c["semilla"], **kw)
@@ -127,6 +146,8 @@ def correr(ns, puntuar, c, guardar=True):
             "minutos": round((time.time() - ACTUAL["inicio"]) / 60, 1),
             "fin": datetime.now().isoformat(timespec="seconds"),
             **{k: float(v) for k, v in res.items()}}
+    if c.get("apartar"):
+        fila.update(metricas_periodo(ns, puntuar, m, c["K"], excl))
     log("listo:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in fila.items()})
     if guardar:
         nueva = pd.DataFrame([fila])
@@ -137,21 +158,25 @@ def correr(ns, puntuar, c, guardar=True):
     del m; gc.collect(); torch.cuda.empty_cache()
 
 
+
 def plan(nombre, lr0):
     if nombre == "gat":
         return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, tipo="gat")]
+    if nombre == "ein":
+        return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, apartar=True)]
     p = [dict(K=60, capas=2, semilla=s, max_ep=60, lr=None) for s in (1, 2, 3, 4)]
     if lr0:
         p += [dict(K=60, capas=2, semilla=0, max_ep=60, lr=lr0 * f) for f in (1 / 3, 3)]
     p += [dict(K=30, capas=c, semilla=s, max_ep=60, lr=None) for c in (2, 1) for s in (0, 1, 2)]
     return p
 
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--listar", action="store_true")
     a.add_argument("--prueba", action="store_true")
     a.add_argument("--horas", type=float, default=5.0)
-    a.add_argument("--plan", default="noche", choices=["noche", "gat"])
+    a.add_argument("--plan", default="noche", choices=["noche", "gat", "ein"])
     a = a.parse_args()
 
     if a.listar:
