@@ -3,3 +3,6 @@ results/*.pt
 __pycache__/
 .ipynb_checkpoints/
 cache
+cache/
+logs/
+data/

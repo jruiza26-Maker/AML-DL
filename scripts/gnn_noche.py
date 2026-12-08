@@ -163,7 +163,9 @@ def plan(nombre, lr0):
     if nombre == "gat":
         return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, tipo="gat")]
     if nombre == "ein":
-        return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, apartar=True)]
+        return [dict(K=30, capas=2, semilla=0, max_ep=60, lr=None, apartar=True, tipo="gcn")]
+    if nombre == "gcn":
+        return [dict(K=30, capas=2, semilla=s, max_ep=60, lr=None, tipo="gcn") for s in (0, 1, 2)]
     p = [dict(K=60, capas=2, semilla=s, max_ep=60, lr=None) for s in (1, 2, 3, 4)]
     if lr0:
         p += [dict(K=60, capas=2, semilla=0, max_ep=60, lr=lr0 * f) for f in (1 / 3, 3)]
@@ -171,12 +173,13 @@ def plan(nombre, lr0):
     return p
 
 
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--listar", action="store_true")
     a.add_argument("--prueba", action="store_true")
     a.add_argument("--horas", type=float, default=5.0)
-    a.add_argument("--plan", default="noche", choices=["noche", "gat", "ein"])
+    a.add_argument("--plan", default="noche", choices=["noche", "gat", "ein", "gcn"])
     a = a.parse_args()
 
     if a.listar:
@@ -187,6 +190,7 @@ if __name__ == "__main__":
                 tipo = "ILEGIBLE"
             print(f"{i:3d}  {tipo:8s}  {next((l for l in src.splitlines() if l.strip()), '')[:80]}")
         sys.exit()
+
 
     fh = open(LOGS / "faulthandler.txt", "a"); faulthandler.enable(fh)
     atexit.register(lambda: log("el proceso terminó"))
